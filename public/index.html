@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>nearGPU: nothing on the horizon until you ask</title>
+<meta name="description" content="nearGPU runs open-weights models for your coding agents on your own Mac. When the Mac is full, a cloud GPU appears. When the work stops, both are gone. Open source, under Apache 2.0." />
+<link rel="icon" href="brand/favicon.ico" sizes="32x32" />
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="brand/icon-180.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=SN+Pro:wght@400..800&family=Cascadia+Mono:wght@400..600&display=swap" rel="stylesheet" />
+<style>
+  :root { color-scheme: light; --pad: clamp(20px, 5.2vw, 100px); --navy: #0b2454; --sun: #ffc93c; --band: 22svh; --mono: "Cascadia Mono", ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-snap-type: y mandatory; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #2468e0; font: 480 clamp(16px, min(1.46vw, 2.34svh), 27px)/1.45 "SN Pro", system-ui, sans-serif; overflow-x: hidden; }
+  h1, h2, h3, p, ol, dl, dd { margin: 0; } ol { list-style: none; padding: 0; }
+  p { text-wrap: pretty; } h1, h2 { font-weight: 560; letter-spacing: -.035em; line-height: .98; text-wrap: balance; }
+  h1 { font-size: clamp(38px, min(8vw, 13.2svh), 152px); } h1 span { display: block; }
+  h2 { font-size: clamp(34px, min(6.7vw, 10.8svh), 126px); }
+  a { color: inherit; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 10px; }
+
+  /* The sky is each section's own background. The line, the sun and the ground are one fixed picture in front of it. */
+  #line { position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; }
+  #tall { position: absolute; visibility: hidden; width: 0; height: 100vh; height: 100svh; }
+  section { position: relative; min-height: 100vh; min-height: 100svh; scroll-snap-align: start; background: var(--sky); color: var(--ink); padding: clamp(26px, 9.4svh, 118px) var(--pad) 0; }
+  #start::after { content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; scroll-snap-align: end; } .leaving, #start.leaving::after { scroll-snap-align: none; }
+  #night { min-height: 100lvh; }
+  .text, nav, .band, .inside { z-index: 2; } .text { position: relative; width: min(100%, 47vw); }
+  .text p { margin-top: 1.1em; max-width: 26em; } #open .text p { max-width: min(26em, 39vw); }
+  .band { position: absolute; inset: auto 0 0; height: var(--band); padding: 6px var(--pad) 0; display: flex; align-items: center; gap: 16px clamp(28px, 5vw, 84px); }
+  .inside { position: fixed; left: 0; top: 0; opacity: 0; pointer-events: none; }
+
+  .logo { width: 8.58em; height: 1.5em; flex: none; margin-right: auto; fill: currentColor; }
+  nav { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: clamp(14px, 4.6vw, 30px); padding: 20px var(--pad); } nav a { text-decoration: none; padding: 8px 0; white-space: nowrap; } nav a:hover { text-decoration: underline; }
+  #open { padding-top: clamp(58px, 12.4svh, 146px); }
+  .step { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 4px 12px; justify-items: center; flex: none; } .step span { grid-column: 1 / -1; justify-self: start; font-size: .88em; }
+  .step output { font-size: 50px; font-weight: 560; letter-spacing: -.03em; line-height: 1; min-width: 1.05em; text-align: center; font-variant-numeric: tabular-nums; }
+  .step button { width: 56px; height: 56px; border-radius: 50%; border: 3px solid #fff; background: none; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; } .step svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
+  .step #more { background: var(--sun); border-color: var(--sun); color: var(--navy); } .step button:hover { background: rgb(255 255 255 / .18); } .step #more:hover { background: #ffd96b; border-color: #ffd96b; } .step button:disabled { opacity: .38; cursor: default; }
+  #status { font-size: clamp(20px, 1.75vw, 27px); line-height: 1.35; max-width: 27em; }
+  #rows { color: #fff; line-height: 1.25; overflow: hidden; } #rows b { display: block; font-size: 1.15em; font-weight: 600; } #rows ul { list-style: none; margin: .5em 0 0; padding: 0; display: grid; gap: .4em; } #rows li { background: rgb(255 255 255 / .16); border-radius: .5em; padding: .32em .65em .38em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #rows li span { opacity: .82; } #rows.tight b, #rows.many b { display: none; } #rows.tight ul, #rows.many ul { margin-top: 0; } #rows.tight li { padding: .2em .55em .26em; } #rows.tight li span { display: none; }
+  .cloud { text-align: center; line-height: 1.2; font-size: 18px; color: #fff; white-space: nowrap; transition: color .3s; } .cloud b, .cloud span { display: block; width: max-content; margin: 0 auto; } .cloud b { font-size: calc(1.55em * var(--k, 1)); font-weight: 600; letter-spacing: -.02em; } .cloud.short span { display: none; } .cloud.full { color: var(--navy); }
+
+  #hours { position: absolute; inset: 0; font-size: clamp(17px, 1.42vw, 23px); line-height: 1.3; } #hours li { position: absolute; top: 26px; transform: translateX(-50%); text-align: center; white-space: nowrap; } #hours b { display: block; font-size: 1.5em; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; }
+  .pill { font: 540 clamp(16px, .92em, 23px)/1.1 "SN Pro", system-ui, sans-serif; letter-spacing: -.005em; color: inherit; background: none; border: 3px solid currentColor; border-radius: 26px; min-height: 48px; padding: 0 20px 2px; cursor: pointer; } .pill:hover { background: rgb(255 255 255 / .35); } .pill[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .band .big { font-size: clamp(20px, 1.75vw, 27px); line-height: 1.35; max-width: 38em; } .band .big b { font-weight: 640; }
+  .ends { justify-content: space-between; align-items: flex-start; padding-top: 52px; } code { font: 460 .84em/1.5 var(--mono); }
+  #talk .ends code { text-align: center; min-height: 1.5em; }
+  #flight .band { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; }
+
+  #start { padding-bottom: 130px; } #start .text { width: auto; } #start .text > p { max-width: 38em; }
+  .steps { position: relative; z-index: 2; margin-top: clamp(40px, 6vw, 80px); display: grid; gap: clamp(40px, 5vw, 72px); } .steps > li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 16px clamp(28px, 5vw, 80px); align-items: start; }
+  h3 { font-size: clamp(27px, 2.4vw, 38px); font-weight: 580; letter-spacing: -.025em; line-height: 1.08; } h3 + p { margin-top: 12px; max-width: 23em; text-wrap: balance; }
+  pre, .flags { margin: 0; background: var(--navy); color: #fff; border-radius: 26px; padding: 24px 30px; } pre { font: 460 17px/1.65 var(--mono); overflow-x: auto; } pre code { font: inherit; }
+  .flags div { padding: 7px 0; } .flags dt { font: 460 17px/1.5 var(--mono); overflow-wrap: anywhere; } .flags:not(.ways) div:not(:first-child) { padding-left: 1.25em; } .flags dd { color: #ffd96b; font-size: 18.5px; line-height: 1.35; text-wrap: pretty; }
+
+  footer { flex-wrap: wrap; gap: 6px 30px; } footer div { display: flex; flex-wrap: wrap; gap: 6px 30px; } footer a { padding: 8px 0; white-space: nowrap; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  @media (max-width: 859px) and (max-aspect-ratio: 5/4) {
+    :root { --band: 24svh; } body { font-size: clamp(16px, min(4.62vw, 2.34svh), 21px); } .text { width: auto; } .text p { margin-top: 14px; line-height: 1.4; } nav { padding: 14px var(--pad); }
+    #open .text p { max-width: 26em; } h1 { font-size: clamp(38px, min(12.2vw, 6.4svh + 1vw), 96px); } h2 { font-size: clamp(38px, min(10.8vw, 6.8svh), 84px); } #open { padding-top: clamp(58px, 9svh, 100px); } section { padding-top: clamp(40px, 6.4svh, 76px); }
+    #open .band { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 10px; } .step { grid-template-columns: auto auto auto auto; } .step span { grid-column: auto; margin-right: 6px; } .step button { width: 50px; height: 50px; } .step output { font-size: 40px; } #status { min-height: 2.6em; font-size: 1em; line-height: 1.3; }
+    #rows li span { display: none; } .cloud b { font-size: calc(1.3em * var(--k, 1)); }
+    .pills { margin-top: 16px; gap: 8px; } .pill { font-size: .92em; min-height: 44px; padding: 0 14px 2px; border-width: 2.5px; }
+    #hours { font-size: clamp(12px, 3.5vw, 13.5px); line-height: 1.25; } #hours li { top: 18px; width: 5.8em; white-space: normal; text-wrap: balance; } #hours b { font-size: 1.2em; white-space: nowrap; }
+    .band .big { font-size: 1em; } .ends { font-size: 16px; padding-top: 34px; flex-wrap: wrap; align-content: flex-start; } #talk .ends code { order: 3; width: 100%; font-size: 13px; }
+    #flight code { font-size: 12.5px; line-height: 1.4; }
+    .steps > li { grid-template-columns: minmax(0, 1fr); } pre, .flags { border-radius: 20px; padding: 18px 20px; } pre { font-size: 14.5px; } .flags dt { font-size: 15px; } .flags dd { font-size: 17px; }
+    footer { align-content: center; }
+  }
+  @media (max-height: 480px) and (min-aspect-ratio: 5/4) { #open { padding-top: 46px; } h1 { font-size: 10.4svh; } h2 { font-size: 11svh; } #clouds h2 { white-space: nowrap; } .text p { margin-top: .7em; line-height: 1.35; } .text p, .band { font-size: clamp(14px, 1.8vw, 15px); } .pills { margin-top: 12px; gap: 8px; } .pill { min-height: 36px; font-size: 14px; padding: 0 13px 1px; } #clouds .text { width: 50vw; } nav { padding-top: 6px; } nav .logo { width: 6.86em; height: 1.2em; } .step span { display: none; } .ends { padding-top: 22px; } #flight .band { gap: 2px; } #hours { font-size: 14px; } #hours li { top: 14px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-snap-type: none; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="tall" aria-hidden="true"></div>
+<canvas id="line" aria-hidden="true"></canvas>
+<main>
+  <section id="open" style="--sky:#2468e0;--ground:#1a51bd;--ink:#fff;--line:#fff;--disc:#ffc93c">
+    <nav aria-label="Main"><svg class="logo" viewBox="0 -681 3959 692.03" role="img" aria-label="nearGPU"><g id="word"><path d="M0 -120V-243C0 -386.6 116.4 -503 260 -503H260C403.6 -503 520 -386.6 520 -243V-120H348V-243C348 -291.6 308.6 -331 260 -331H260C211.4 -331 172 -291.6 172 -243V-120ZM1077 -294C1077 -229 1019 -220 965 -210C904 -198 838 -196 743 -194C759 -137 800 -112 860 -112C893 -112 925 -123 955 -143C1016 -187 1091 -97 1003 -34C967 -8 915 11 851 11C686 13 571 -91 571 -246C571 -397 685 -503 834 -503C985 -503 1077 -397 1077 -294ZM1573 -285L1573 -78C1573 -24 1546 9 1494 9C1453 9 1419 -7 1414 -53C1396 -5 1350 11 1282 11C1169 11 1096 -60 1096 -153C1096 -268 1239 -335 1376 -285L1411 -272L1411 -310C1411 -361 1392 -392 1334 -392C1308 -392 1274 -384 1228 -354C1164 -312 1105 -412 1175 -456C1232 -494 1299 -504 1336 -504C1492 -508 1573 -434 1573 -285ZM2609 -635C2691 -595 2639 -456 2546 -498C2505 -518 2458 -529 2404 -529C2268 -529 2206 -450 2206 -349C2206 -231 2263 -138 2403 -138C2453 -138 2479 -153 2510 -170C2510 -216 2510 -244 2510 -257C2499 -257 2477 -257 2431 -257C2386 -258 2359 -280 2359 -320C2359 -360 2386 -382 2431 -382L2537 -382C2616 -382 2655 -358 2655 -274L2655 -127C2655 -88 2646 -61 2608 -43C2563 -20 2493 11 2393 11C2157 11 2029 -138 2029 -349C2029 -538 2160 -681 2403 -681C2471 -681 2542 -669 2609 -635ZM1996 -434C1998 -399 1980 -357 1927 -352L1905 -350C1826 -343 1808 -308 1808 -243L1808 -83C1808 -27 1778 9 1721 9C1667 9 1636 -27 1636 -83L1636 -410C1636 -467 1668 -501 1718 -501C1772 -501 1803 -466 1803 -410L1803 -408C1821 -461 1858 -500 1920 -502C1966 -503 1994 -469 1996 -434ZM3318 -458C3318 -333 3242 -236 3086 -236L2928 -236L2928 -81C2928 -23 2899 9 2841 9C2784 9 2752 -23 2752 -81L2752 -580C2752 -638 2784 -670 2842 -670L3086 -670C3245 -670 3318 -576 3318 -458ZM1252 -157C1252 -125 1275 -101 1321 -101C1371 -101 1411 -137 1411 -191L1411 -202L1374 -208C1298 -228 1252 -195 1252 -157ZM737 -290C804 -290 873 -289 929 -304C926 -350 888 -382 839 -382C780 -382 743 -351 737 -290ZM2928 -544L2928 -372L3046 -372C3118 -372 3153 -401 3153 -458C3153 -510 3118 -544 3046 -544ZM3959 -550V-279C3959 -118.83 3829.17 11 3669 11H3669C3508.83 11 3379 -118.83 3379 -279V-550H3553V-279C3553 -214.93 3604.93 -163 3669 -163H3669C3733.07 -163 3785 -214.93 3785 -279V-550Z" /><path style="fill:var(--sun)" d="M0 -128H172V-16C172 -7.16 164.84 0 156 0H16C7.16 0 0 -7.16 0 -16ZM348 -128H520V-16C520 -7.16 512.84 0 504 0H364C355.16 0 348 -7.16 348 -16ZM3959 -542H3785V-654C3785 -662.84 3792.16 -670 3801 -670H3943C3951.84 -670 3959 -662.84 3959 -654ZM3553 -542H3379V-654C3379 -662.84 3386.16 -670 3395 -670H3537C3545.84 -670 3553 -662.84 3553 -654Z" /></g></svg><a href="https://github.com/nearGPU/neargpu" target="_blank" rel="noopener">GitHub</a><a href="#start" id="setup">Set it up</a></nav>
+    <div class="text">
+      <h1><span>Nothing on </span><span>the horizon </span><span>until you ask</span></h1>
+      <p>nearGPU runs open-weights models for your coding agents on your own Mac. When the Mac is full, a cloud GPU appears. Ten quiet minutes later, it’s gone.</p>
+    </div>
+    <div class="band">
+      <div class="step" role="group" aria-labelledby="who"><span id="who">Agents working</span>
+        <button type="button" id="less" aria-label="One agent fewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg></button><output id="count">0</output><button type="button" id="more" aria-label="One agent more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16" /></svg></button></div>
+      <p id="status" role="status" aria-live="off"></p>
+    </div>
+  </section>
+
+  <section id="week" style="--sky:#4db5f8;--ground:#2f9ce8;--ink:#0b2454;--line:#0b2454;--disc:#ffe27a">
+    <div class="text">
+      <h2>Most of the week is flat</h2>
+      <p>All 168 hours of a made-up week for one developer and a few agents, busiest first.</p>
+    </div>
+    <div class="band"><ol id="hours"><li><b>5 hours</b> two rented GPUs</li><li><b>14 hours</b> one rented GPU</li><li><b>21 hours</b> your Mac alone</li><li><b>128 hours</b> nothing at all</li></ol></div>
+  </section>
+
+  <section id="clouds" style="--sky:#c4ebfd;--ground:#97d6f6;--ink:#0b2454;--line:#0b2454;--disc:#ffd23f">
+    <div class="text">
+      <h2>You choose the clouds</h2>
+      <p data-next="When your Mac is full, or away, nearGPU asks the first name on your list for a GPU. If there’s none free, it asks the next.">When your Mac is full, or away, nearGPU rents a GPU from the cloud you picked. Each model can have its own.</p>
+      <div class="pills" id="names" role="group" aria-label="Cloud providers"></div>
+    </div>
+    <div class="band"><p class="big" id="kind" role="status"></p></div>
+  </section>
+
+  <section id="talk" style="--sky:#ffd23f;--ground:#f8b81c;--ink:#0b2454;--line:#0b2454;--disc:#ff9430">
+    <div class="text">
+      <h2>Your agent stays on the line</h2>
+      <p>A sleeping Mac needs a few seconds to load a model. Until it’s ready, the gateway sends a small signal every second and a half, so nothing hangs up. Then it answers.</p>
+      <div class="pills"><button type="button" class="pill" id="again">Ask again</button></div>
+    </div>
+    <div class="band ends"><span>your agent</span><code id="wire" aria-hidden="true"></code><span>your Mac</span></div>
+  </section>
+
+  <section id="pair" style="--sky:#ff9c40;--ground:#f27f22;--ink:#0b2454;--line:#0b2454;--disc:#ffe27a">
+    <div class="text">
+      <h2>Too big for one Mac? Use two</h2>
+      <p>Join two Macs with a Thunderbolt cable and they hold one model between them. They wake together and sleep together. Install mlx-lm on both: it does the splitting.</p>
+    </div>
+  </section>
+
+  <section id="flight" style="--sky:#ff827c;--ground:#f0686a;--ink:#0b2454;--line:#0b2454;--disc:#ffd9a0">
+    <div class="text">
+      <h2>New models get a test flight</h2>
+      <p>Before a smaller version of a model replaces the one you use, both get the same coding tasks. If the new one solves fewer, it stays on the ground.</p>
+      <div class="pills" role="group" aria-label="Try a model"><button type="button" class="pill" data-fly="up" aria-pressed="true">Fly a good one</button><button type="button" class="pill" data-fly="down" aria-pressed="false">Fly a bad one</button></div>
+    </div>
+    <div class="band" role="status"><p class="big" id="verdict"></p><code id="gate"></code></div>
+  </section>
+
+  <section id="start" style="--sky:#c3b0fc;--ground:#a78ff0;--ink:#0b2454;--line:#0b2454;--disc:#ffd9a0">
+    <div class="text"><h2>Set your own weather</h2><p>These are the main steps. <a href="https://github.com/nearGPU/neargpu/blob/main/docs/developer-guide.md" target="_blank" rel="noopener">The developer guide</a> has the rest.</p></div>
+    <ol class="steps">
+      <li><div><h3>Install it</h3><p>From <a href="https://github.com/nearGPU/homebrew-tap" target="_blank" rel="noopener">Homebrew</a>, <a href="https://www.npmjs.com/package/neargpu" target="_blank" rel="noopener">npm</a> or <a href="https://crates.io/crates/neargpu" target="_blank" rel="noopener">crates.io</a>, depending on the computer. One part, the control plane, still runs from the repository.</p></div>
+        <dl class="flags ways">
+          <div><dt>brew install neargpu/tap/ngpu llama.cpp</dt><dd>For a Mac with Apple silicon: ngpu, the gateway, the worker and llama.cpp.</dd></div>
+          <div><dt>npm install -g neargpu</dt><dd>For any computer with Node 20 or newer: only ngpu.</dd></div>
+          <div><dt>cargo install neargpu-gateway neargpu-node-agent</dt><dd>For Linux: the gateway and the worker.</dd></div>
+        </dl></li>
+      <li><div><h3>Put a Mac on the horizon</h3><p>Run this on the Mac that will do the work. It connects out, so there’s no port to open, and it loads nothing until someone asks.</p></div>
+<pre tabindex="0"><code>ngpu node join \
+  --gateway-url http://&lt;gateway-host&gt;:8080 \
+  --cluster-token &lt;token&gt; \
+  --node-id my-mac --vram-mb 48000</code></pre></li>
+      <li><div><h3>Say when clouds may form</h3><p>Run it once. The gateway follows it from then on.</p></div>
+        <dl class="flags">
+          <div><dt>ngpu deployments create \</dt></div>
+          <div><dt>--model qwen-coder \</dt><dd>The model your agents ask for.</dd></div>
+          <div><dt>--provider my-mac \</dt><dd>Your own Mac is always asked first.</dd></div>
+          <div><dt id="from">--fallback-providers runpod \</dt><dd data-next="Which clouds may form, in order of preference. Leave it out and the sky stays clear.">The cloud to rent from. Leave it out and the sky stays clear.</dd></div>
+          <div><dt id="type">--instance-type "NVIDIA L40S" \</dt><dd>The GPU to rent, by the name that cloud gives it.</dd></div>
+          <div><dt>--max-concurrent 2 \</dt><dd>How many requests one GPU takes before a cloud starts to form.</dd></div>
+          <div><dt>--max-replicas 3 \</dt><dd>The most GPUs at once, counting your Mac.</dd></div>
+          <div><dt>--idle-timeout 600</dt><dd>How long each one stays after its last request, in seconds.</dd></div>
+        </dl></li>
+      <li><div><h3>Ask for something</h3><p>From OpenCode, Pi, fx, or anything that speaks /v1/chat/completions or /v1/messages.</p></div>
+<pre tabindex="0"><code>export NGPU_API_KEY="ngpu_sk_&lt;your key&gt;"
+opencode run -m neargpu/qwen-coder "Explain this repository."</code></pre></li>
+    </ol>
+  </section>
+
+  <section id="night" style="--sky:#141b52;--ground:#0c1138;--ink:#fff3cf;--line:#ffe9a8;--disc:#fff3cf">
+    <div class="text">
+      <h2>Nothing on the horizon</h2>
+      <p>The work has stopped. Rented GPUs are ended and your Mac has all of its memory back: 0 MB in use, until you ask.</p>
+    </div>
+    <footer class="band"><svg class="logo" viewBox="0 -681 3959 692.03" role="img" aria-label="nearGPU"><use href="#word" /></svg><div><a href="https://github.com/nearGPU/neargpu#5-step-local-quickstart" target="_blank" rel="noopener">Quickstart</a><a href="https://github.com/nearGPU/neargpu#documentation" target="_blank" rel="noopener">Documentation</a><a href="https://github.com/nearGPU/neargpu/blob/main/LICENSE" target="_blank" rel="noopener">Open source, Apache 2.0</a></div></footer>
+  </section>
+</main>
+<div class="inside" id="rows" aria-hidden="true"></div>
+<div class="inside cloud" data-gpu="1" aria-hidden="true"></div>
+<div class="inside cloud" data-gpu="2" aria-hidden="true"></div>
+
+<script src="homepage.config.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id), still = matchMedia("(prefers-reduced-motion: reduce)"), TAU = Math.PI * 2;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, back = (t) => { t = clamp(t) - 1; return 1 + 2.1 * t * t * t + 1.1 * t * t; }; // back settles with a small overshoot
+  const cv = $("line"), g = cv.getContext("2d"), NAVY = "#0b2454", SUN = "#ffd23f", WHITE = "#fff", FAR = "#c5d9fb";
+
+  // ── Drawings ── lists of points; y is 0 on the horizon and negative above it.
+  function stroke(d) { // a small path reader: M, H, V and C
+    const p = []; let x = 0, y = 0;
+    for (const [, c, a] of d.matchAll(/([MHVC])([^MHVC]*)/g)) { const n = (a.match(/-?[\d.]+/g) || []).map(Number);
+      if (c === "M") { [x, y] = n; p.push([x, y]); } else if (c === "H") p.push([(x = n[0]), y]); else if (c === "V") p.push([x, (y = n[0])]);
+      else for (let i = 0; i < n.length; i += 6) { const [a1, b1, a2, b2, a3, b3] = n.slice(i, i + 6), x0 = x, y0 = y; for (let k = 1; k <= 26; k++) { const t = k / 26, u = 1 - t, q = u * u * u, r = 3 * u * u * t, s = 3 * u * t * t, v = t * t * t; p.push([q * x0 + r * a1 + s * a2 + v * a3, q * y0 + r * b1 + s * b2 + v * b3]); } x = a3; y = b3; } }
+    return p;
+  }
+  const arc = (x, y, r, a, b) => { const n = Math.max(4, Math.ceil(Math.abs(b - a) * 13)); return Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a + ((b - a) * i) / n) * r, y + Math.sin(a + ((b - a) * i) / n) * r]); };
+  function heap(cs) { // the outline of a heap of circles, [x, height, radius] each, from the left foot over the top to the right foot
+    const [, h0, r0] = cs[0], p = []; let from = Math.atan2(h0, -Math.sqrt(Math.max(0, r0 * r0 - h0 * h0)));
+    cs.forEach(([x, h, r], i) => { let to, next; const n = cs[i + 1];
+      if (n) { const [a, b, s] = n, dx = a - x, dy = h - b, d = Math.hypot(dx, dy), q = (r * r - s * s + d * d) / (2 * d), k = Math.sqrt(Math.max(0, r * r - q * q)), ix = x + (dx * q + dy * k) / d, iy = -h + (dy * q - dx * k) / d; to = Math.atan2(iy + h, ix - x); next = Math.atan2(iy + b, ix - a); }
+      else to = Math.atan2(h, Math.sqrt(Math.max(0, r * r - h * h)));
+      while (to < from) to += TAU; p.push(...arc(x, -h, r, from, to)); from = next; });
+    p[0][1] = 0; p.at(-1)[1] = 0; return p;
+  }
+  const MAC = stroke("M20 0C8 0 0 -6 0 -15C0 -24 6 -30 16 -30H62V-286C62 -302 72 -310 86 -310H474C488 -310 498 -302 498 -286V-30H36H544C554 -30 560 -24 560 -15C560 -6 552 0 540 0H20H560"), SCREEN = { x: 62, y: -310, w: 436, h: 280 };
+  const HELLO = stroke("M0 0H60C150 0 262 -190 262 -316C262 -388 206 -388 190 -310C172 -222 168 -100 166 0C176 -96 214 -160 258 -160C306 -160 296 -104 290 -58C286 -20 296 0 324 0C384 0 452 -48 452 -104C452 -164 382 -166 368 -106C354 -46 380 0 430 0C520 0 612 -190 612 -316C612 -388 556 -388 540 -310C520 -210 520 0 580 0C660 0 744 -190 744 -316C744 -388 688 -388 672 -310C652 -210 652 0 712 0C760 0 790 -40 806 -76C836 -170 940 -170 940 -76C940 20 812 20 812 -76C812 -120 840 -152 874 -152C900 -116 950 -132 976 -140C1002 -140 994 0 1050 0");
+  // The kinds of cloud, each 760 wide, each one line. `cli` is how the example command names it, and a GPU there.
+  const EVERY = [
+    { of: "RunPod", cli: ["runpod", '"NVIDIA L40S"'], as: "Cumulus", say: "The everyday kind. A dedicated GPU pod with no ports open to the outside.", white: true, draw: () => heap([[74, 18, 74], [158, 118, 104], [300, 236, 148], [456, 196, 112], [556, 104, 98], [640, 14, 64]]).map(([x, y]) => [x + 28, y]) },
+    { of: "Akash Network", cli: ["akash"], as: "Altocumulus", say: "Many small ones. An open marketplace of other people’s machines, leased one at a time.", draw: () => { const p = stroke("M0 0C70 0 60 -84 96 -84"), r = 36, end = 96 + 14 * r; for (let j = 0; j < 3; j++) { const y = -84 - j * 98, go = j % 2 === 0; for (let i = 0; i < 7; i++) p.push(...(go ? arc(96 + r + 2 * i * r, y, r, Math.PI, TAU) : arc(end - r - 2 * i * r, y, r, 0, -Math.PI))); if (j < 2) p.push(...(go ? arc(end, y - 49, 49, Math.PI / 2, -Math.PI / 2) : arc(96, y - 49, 49, Math.PI / 2, Math.PI * 1.5))); } return [...p, ...stroke(`M${end} -280C730 -280 650 0 760 0`)]; } },
+    { of: "OpenStack", cli: ["openstack", "<flavor>"], as: "Stratus", say: "Low, and close to home. It can be your own cloud, or a host that runs one.", draw: () => { const s = 56, turn = [548, 66, 604, 150], p = stroke("M0 0C36 0 26 -50 64 -50"); for (let j = 0; j < 5; j++) { const y = -50 - j * s, x = turn[j] ?? 470; p.push([x, y]); if (j < 4) p.push(...(j % 2 === 0 ? arc(x, y - s / 2, s / 2, Math.PI / 2, -Math.PI / 2) : arc(x, y - s / 2, s / 2, Math.PI / 2, Math.PI * 1.5))); } return [...p, ...stroke("M470 -274C640 -274 690 -244 690 -150C690 -60 690 0 760 0")]; } },
+    { of: "Prime Intellect", cli: ["prime-intellect", "L40S_48GB"], as: "Cirrus", say: "Drawn from all over. GPUs gathered from several clouds through one account.", draw: () => { let d = "M0 0C90 0 30 -150 110 -150"; for (const [x, l, h, go] of [[110, 270, 170, 104], [214, 330, 226, 112], [326, 290, 190, 116], [442, 220, 136, 104]]) d += `C${x + l * .45} -150 ${x + l * 1.02} ${-150 - h * .8} ${x + l} ${-150 - h}C${x + l * .97} ${-150 - h * 1.2} ${x + go * .1} ${-150 - h * .42} ${x + go} -150`; return stroke(d + "C640 -150 690 0 760 0"); } },
+    { of: "AWS EC2", cli: ["aws", "g6e.xlarge"], as: "Cumulonimbus", say: "The big one. A Linux GPU instance in whichever region you name.", white: true, draw: () => stroke("M170 0C104 0 84 -74 142 -96C104 -138 134 -198 188 -194C166 -240 200 -286 240 -282C230 -324 160 -338 96 -344C48 -350 48 -410 100 -414C230 -428 490 -432 628 -412C678 -406 676 -350 630 -344C570 -336 516 -324 508 -284C552 -286 578 -238 554 -198C608 -196 632 -138 596 -96C656 -76 640 0 578 0") },
+  ];
+  // homepage.config.js says which of them are on. Without that file, or with none on, it's the first alone.
+  const SET = window.HOMEPAGE ?? {}, KINDS = EVERY.filter((k) => SET.clouds?.[k.of] === true); if (!KINDS.length) KINDS.push(EVERY[0]);
+  // The first one that's on is the example. A second GPU comes from there too, unless nearGPU can ask the next cloud.
+  const hops = SET.asksNextCloud === true && KINDS.length > 1, [cloudA, cloudB] = hops ? KINDS : [KINDS[0], KINDS[0]];
+  const KITE = (() => { // string up, once round the frame, across both spars, out along the tail and home
+    const fly = (string, [bx, by], lean, tail) => { const a = (lean * Math.PI) / 180, at = (l, s) => [bx + Math.sin(a) * l + Math.cos(a) * s, by - Math.cos(a) * l + Math.sin(a) * s], T = at(206, 0), L = at(132, -72), R = at(132, 72), B = [bx, by], t = stroke(`M${bx} ${by}${tail}`); return [...string, L, T, R, B, T, L, R, B, ...t, ...t.slice().reverse(), ...string.slice().reverse(), [760, 0]]; };
+    return { up: fly(stroke("M0 0H40C230 0 350 -70 430 -190C458 -232 470 -256 484 -286"), [484, -286], 26, "C528 -266 494 -228 530 -212C568 -196 528 -158 566 -140C600 -124 568 -90 602 -72"), down: fly(stroke("M0 0H200C240 0 230 -26 262 -22C296 -18 286 0 322 0C364 0 352 -44 392 -55"), [392, -55], 82, "C368 -58 362 -18 338 -24C312 -30 306 -4 280 0") };
+  })();
+  // One GPU rented, then two: clouds to stand behind a laptop 106 wide.
+  const PUFF = [[-64, 4, 20], [-44, 38, 30], [-6, 68, 42], [33, 54, 31], [57, 24, 25], [68, 2, 16]], LEFT = [[-78, 4, 20], [-60, 38, 29], [-24, 64, 40], [10, 44, 28], [18, 12, 18]], TALL = [[-26, 30, 30], [-4, 98, 38], [34, 142, 47], [72, 98, 36], [86, 42, 29], [92, 4, 18]];
+
+  // ── The line ── N points, shared out along whatever is being drawn, from one edge of the window to the other.
+  const N = 1500; let W = 0, H = 0, VH = 0, base = 0, pen = 12, phone = false, brief = false, scenes = {}; // brief: on a cloud there is room for the agents’ names, but not for what they do
+  const secs = [...document.querySelectorAll("section")].map((el) => { const v = (n) => el.style.getPropertyValue(n); return { el, id: el.id, sky: v("--sky"), ground: v("--ground"), line: v("--line"), disc: v("--disc") }; });
+  function lay(items, more) { // items stand on the horizon in the order the line visits them
+    const runs = []; let from = [[-60, 0]];
+    for (const it of items) { const a = [it.pts[0][0], 0], b = it.pts.at(-1); runs.push({ pts: [...from, a], z: 1.5 }, { z: 1, ...it }); from = it.back ? [b, a] : [b]; }
+    runs.push({ pts: [...from, [W + 60, 0]], z: 1.5 });
+    const len = runs.map(({ pts: p }) => p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0)), all = len.reduce((a, b) => a + b), sc = { base, pen, x: new Float32Array(N), y: new Float32Array(N), runs: [], ...more }; let i = 0;
+    runs.forEach((r, j) => { const n = j === runs.length - 1 ? N - i : 6 + Math.floor((len[j] / all) * (N - 6 * runs.length)), p = r.pts; let k = 1, at = 0, seg = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]);
+      for (let q = 0; q < n; q++) { const want = (q / (n - 1)) * len[j]; while (k < p.length - 1 && at + seg < want) { at += seg; k++; seg = Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); } const t = seg ? clamp((want - at) / seg) : 0; sc.x[i + q] = mix(p[k - 1][0], p[k][0], t); sc.y[i + q] = mix(p[k - 1][1], p[k][1], t); }
+      sc.runs.push({ ...r, i0: i, i1: i + n - 1, top: Math.min(...p.map((q) => q[1])) }); i += n; });
+    sc.order = sc.runs.slice().sort((a, b) => a.z - b.z); return sc;
+  }
+  const place = (pts, x, k) => pts.map((p) => [x + p[0] * k, p[1] * k]);
+  function morphing(first, builds) { // a scene whose drawing can turn into another one
+    const sc = { ...builds[first], x: builds[first].x.slice(), y: builds[first].y.slice(), veil: 1, p: 1, to: builds[first] };
+    sc.turn = (name) => { const to = builds[name]; if (sc.to === to) return; sc.fx = sc.x.slice(); sc.fy = sc.y.slice(); sc.to = to; sc.p = still.matches ? .999 : 0; wake(); };
+    sc.tick = (dt) => { if (sc.p >= 1) return false; sc.p = Math.min(1, sc.p + dt / 1.15); const p = sc.p; for (let i = 0; i < N; i++) { const m = p === 1 ? 1 : ease((p * 1.4 - (.4 * i) / N) / 1); sc.x[i] = mix(sc.fx[i], sc.to.x[i], m); sc.y[i] = mix(sc.fy[i], sc.to.y[i], m); } if (p > .5) { sc.runs = sc.to.runs; sc.order = sc.to.order; } sc.veil = p < .5 ? clamp(1 - p * 5) : clamp((p - .8) * 5); return true; };
+    return sc;
+  }
+
+  // ── The first screen ── agents ask, the line rises, and what it encloses fills up like memory.
+  const GPUS = [{ name: "your Mac" }, { name: cloudA.of }, { name: cloudB.of }].map((m) => ({ ...m, state: "off", a: 0, f: 0, timer: 0 }));
+  const JOBS = [["opencode", "writing a parser"], ["pi", "renaming a module"], ["fx", "reading the docs"], ["reviewer", "checking a diff"], ["tests", "fixing a flaky one"], ["docs", "updating a guide"]];
+  const WORD = ["no", "one", "two", "three", "four", "five", "six"], cap = (s) => s[0].toUpperCase() + s.slice(1);
+  let agents = 0, there = 0; // asked for, and arrived at the gateway
+  const need = () => Math.ceil(there / 2);
+  function arrange() { // wake what is needed; what isn't gets ten quiet minutes first
+    GPUS.forEach((m, i) => {
+      if (i < need()) { clearTimeout(m.timer); if (m.state === "idle") m.state = "on"; else if (m.state !== "on") m.state = "waking"; if (still.matches) { m.state = "on"; m.a = m.f = 1; } }
+      else if (m.state === "on" || m.state === "waking") { m.state = "idle"; clearTimeout(m.timer); m.timer = setTimeout(() => { m.state = "leaving"; if (still.matches) { m.state = "off"; m.a = m.f = 0; } say(); wake(); }, 4000); }
+    }); say(); wake();
+  }
+  function say() {
+    const ready = GPUS.filter((m) => m.state === "on"), seats = new Map(GPUS.map((m) => [m, []]));
+    JOBS.slice(0, there).forEach((j) => { const m = ready.find((r) => seats.get(r).length < 2) ?? ready.reduce((b, r) => (!b || seats.get(r).length < seats.get(b).length ? r : b), null); seats.get(m ?? GPUS[0]).push(j); });
+    const [mac, ...rent] = GPUS, on = (m) => seats.get(m).length, waking = GPUS.filter((m) => m.state === "waking"), idle = GPUS.filter((m) => m.state === "idle");
+    const most = phone ? 3 : 4, rows = seats.get(mac).slice(0, on(mac) > most ? most - 1 : most); if (on(mac) > most) rows.push([`and ${on(mac) - most + 1} more`, ""]);
+    $("rows").innerHTML = mac.state === "waking" ? "<b>waking up</b>" : mac.state === "off" ? "" : `<b>${on(mac) ? "qwen-coder" : "nothing to do"}</b><ul>${rows.map(([n, t]) => `<li>${n} <span>${t}</span></li>`).join("")}</ul>`; $("rows").classList.toggle("many", rows.length > (phone ? 2 : 3));
+    rent.forEach((m, i) => { const el = document.querySelector(`[data-gpu="${i + 1}"]`); if (m.state !== "off") el.innerHTML = `<b>${m.name}</b><span>${m.state === "waking" ? "starting" : m.state === "on" ? (on(m) > 2 ? `${WORD[on(m)]} agents` : on(m) === 1 && !brief ? seats.get(m)[0].join(" ") : seats.get(m).map((j) => j[0]).join(" and ")) || "ready" : "nothing to do"}</span>`; });
+    const at = new Map(); GPUS.forEach((m) => at.set(m.name, (at.get(m.name) ?? 0) + on(m))); const list = [...at].filter(([, n]) => n), plural = there === 1 ? "agent" : "agents";
+    $("status").textContent = waking[0] === mac ? "Your Mac is waking up. The model is loading into its memory." : waking[0] === rent[0] ? `Your Mac is full, so a GPU is starting on ${cloudA.of}. Until it’s ready, the Mac carries the extra work.` : waking[0] === rent[1] ? (hops ? `${cloudA.of} has no more GPUs free, so one is starting on ${cloudB.of}.` : `That GPU is full too, so a second one is starting on ${cloudB.of}.`)
+      : idle.length ? (there ? "That GPU has nothing left to do. After ten quiet minutes it’s gone. Here, that takes four seconds." : "Nobody is asking. After ten quiet minutes, or four seconds here, your Mac gets its memory back.")
+      : !there ? "Nobody is asking, so nothing is loaded and nothing is rented." : list.length === 1 ? `${cap(WORD[there])} ${plural}, ${there === 2 ? "both " : ""}on ${list[0][0]}. Nothing is rented.` : `${cap(WORD[there])} ${plural}: ${list.map(([w, n]) => `${WORD[n]} on ${w}`).join(", ")}.`;
+    $("count").value = agents; $("less").disabled = agents === 0; $("more").disabled = agents === 6;
+  }
+  function ask() {
+    if (agents === 6) return; agents++; say(); if (still.matches || !scenes.open) { there = agents; return arrange(); }
+    const m = GPUS[Math.ceil(agents / 2) - 1], to = scenes.open.feet[GPUS.indexOf(m)], speed = W * 1.5 + 300; pulses.push({ x: -50, to, speed }); setTimeout(() => { there = Math.min(agents, there + 1); arrange(); }, ((to + 50) / speed) * 1000); wake();
+  }
+  function done() { if (!agents) return; agents--; there = Math.min(there, agents); arrange(); }
+
+  function buildOpen(s) {
+    const room = base - s.words, q = phone ? Math.min(W / 390, (room - 6) / 268) : Math.min(H / 900, W / 1440), at = phone ? W * .47 : W * .655, u = q * (phone ? .385 : .673), left = at - 280 * u;
+    const one = phone ? [[-134, 8, 38], [-92, 60, 54], [-30, 120, 74], [50, 104, 62], [104, 54, 52], [146, 6, 34]] : [[-268, 16, 76], [-182, 130, 108], [-40, 220, 150], [112, 186, 112], [206, 96, 96], [290, 12, 66]];
+    const two = phone ? [[-70, 14, 44], [-44, 104, 62], [8, 196, 68], [74, 150, 62], [116, 50, 58]] : [[-190, 18, 80], [-126, 150, 112], [-24, 316, 132], [98, 250, 118], [158, 110, 110], [210, 10, 80]];
+    const x1 = phone ? W * .47 : W * .70, x2 = phone ? W * .775 : W * .925;
+    const sc = lay([{ key: 1, z: 1, back: true, under: true, pts: place(heap(one), x1, q) }, { key: 0, z: 3, under: true, pts: place(MAC, left, u) }, { key: 2, z: 0, back: true, under: true, pts: place(heap(two), x2, q) }],
+      { disc: phone ? [W * .765, -176 * q, 41 * q] : [W * .60, base - H * .37 > 0 ? -(base - H * .37) : -300, 101 * q], feet: [left, left + 560 * u + 70 * q, x2 - 190 * q], spans: [[left, left + 560 * u], [x1 - 344 * q, x1 + 356 * q]] });
+    sc.X = sc.x.slice(); sc.Y = sc.y.slice(); sc.tags = [[x1 + (phone ? -30 : -34) * q, (phone ? -156 : -290) * q], [x2 + (phone ? 6 : -22) * q, (phone ? -206 : -338) * q]];
+    const r = $("rows").style, edge = pen / 2 + (phone ? 6 : 11); r.left = left + SCREEN.x * u + edge + "px"; r.top = base + SCREEN.y * u + edge + "px"; r.width = SCREEN.w * u - 2 * edge + "px"; r.height = SCREEN.h * u - 2 * edge + 4 + "px"; r.fontSize = (phone ? clamp(13.2 * q, 10.5, 19) : clamp(16 * q, 11, 23)) + "px"; $("rows").classList.toggle("tight", q < (phone ? .86 : .52));
+    // A label goes where its cloud is wide enough for it, lower down if need be. Without such a place, the name gets smaller or loses the line under it.
+    const span = (key, y) => { let l = 1e9, r = -1e9; const p = sc.runs.find((v) => v.key === key).pts; for (let j = 1; j < p.length; j++) { const [a, b] = p[j - 1], [c, d] = p[j]; if (b !== d && (b - y) * (d - y) <= 0) { const x = a + ((y - b) / (d - b)) * (c - a); l = Math.min(l, x); r = Math.max(r, x); } } return [l, r]; };
+    document.querySelectorAll("[data-gpu]").forEach((el, i) => { const key = i + 1, was = el.innerHTML, [a, b] = JOBS.slice(2 * key), rim = pen / 2 + 3, floor = (i ? 0 : SCREEN.y * u) - rim, [x0, y0] = sc.tags[i];
+      const seat = () => { for (const [k, short] of [[1, false], [.85, false], [1, true], [.85, true], [.7, true]]) { el.style.setProperty("--k", k); el.classList.toggle("short", short); const h = el.offsetHeight, rows = [...el.children].filter((c) => c.offsetHeight).map((c) => [c.offsetWidth / 2, [.2, .85].map((t) => c.offsetTop + c.offsetHeight * t - h / 2)]);
+        for (let y = y0; y + h / 2 < floor; y += 2) { let l = -1e9, r = 1e9; for (const [half, ends] of rows) for (const e of ends) { const [from, to] = span(key, y + e); l = Math.max(l, Math.max(from, i ? span(1, y + e)[1] : from) + rim + half); r = Math.min(r, Math.min(to, W - 4) - rim - half); } if (l <= r) return [clamp(x0, l, r), y]; } } return [x0, y0]; };
+      el.style.fontSize = (phone ? clamp(13.5 * q, 11.5, 20) : clamp(18 * q, 13, 25)) + "px"; el.innerHTML = `<b>${GPUS[key].name}</b><span>${brief ? `${a[0]} and ${b[0]}` : a.join(" ")}</span>`; sc.tags[i] = seat(); el.innerHTML = was; });
+    sc.shape = () => { for (const run of sc.runs) { const m = GPUS[run.key]; if (!m) continue; run.a = m.a; run.f = m.f; const { i0, i1 } = run, n = i1 - i0, a0 = sc.X[i0], b0 = sc.X[i1], mid = (a0 + b0) / 2;
+      for (let i = i0; i <= i1; i++) { const k = (i - i0) / n, t = m.a * 1.4 - .4 * (run.key ? .5 + .5 * Math.sin(k * 13 + run.key) : k); if (m.a >= 1) { sc.x[i] = sc.X[i]; sc.y[i] = sc.Y[i]; } else { sc.x[i] = run.key ? mid + (sc.X[i] - mid) * mix(.72, 1, ease(t)) : mix(mix(a0, b0, k), sc.X[i], ease(t)); sc.y[i] = m.a <= 0 ? 0 : sc.Y[i] * back(t); } } } };
+    sc.tick = (dt) => { let live = false, news = false;
+      for (const m of GPUS) { const { a, f } = m; if (m.state === "leaving") { m.f = Math.max(0, f - dt / .8); if (!m.f) m.a = Math.max(0, a - dt / .9); if (!m.a) { m.state = "off"; news = true; } } else if (m.state !== "off") { m.a = Math.min(1, a + dt / 1.05); if (m.a === 1) m.f = Math.min(1, f + dt / 1.5); if (m.f === 1 && m.state === "waking") { m.state = "on"; news = true; } } live ||= a !== m.a || f !== m.f; }
+      if (news) say(); const now = GPUS.map((m) => m.a + " " + m.f).join(); if (now !== sc.now) { sc.shape(); sc.now = now; } return live; };
+    sc.fills = (run) => run.key === undefined ? [] : [[[NAVY, WHITE, FAR][run.key], run.top * run.f, pen]];
+    sc.labels = (k) => { $("rows").style.opacity = k * clamp((GPUS[0].a - .9) * 10); document.querySelectorAll("[data-gpu]").forEach((el, i) => { const m = GPUS[i + 1], half = el.offsetWidth / 2 + 10, [x0, y] = sc.tags[i], x = Math.min(x0, W - half); el.style.opacity = k * clamp((m.a - .8) * 6); el.classList.toggle("full", m.f > .74); el.style.transform = `translate(${x}px, ${base + y}px) translate(-50%, -50%)`; }); };
+    return sc;
+  }
+
+  // ── The week ── its hours in four heaps: two GPUs rented, one, none, and nothing at all.
+  function week(pad, wide, room, thin) {
+    const k = Math.min(wide / (phone ? 750 : 860), (room - 8) / 190), u = (106 * k) / 560, em = parseFloat(getComputedStyle($("hours")).fontSize);
+    const two = pad + 98 * k, one = two + 218 * k, none = one + Math.max(170 * k, phone ? 0 : 8.2 * em), flat = phone ? W - pad - Math.min(40, W * .1) : (none + 54 * k + W - pad) / 2; // the middle of each heap, with room for the words under it
+    const puff = (cs, x, z) => ({ pts: place(heap(cs), x, k), back: true, under: true, white: true, z }), mac = (x) => ({ pts: place(MAC, x - 280 * u, u), lit: true, z: 2 });
+    document.querySelectorAll("#hours li").forEach((li, i) => { li.style.left = [two, one, none, flat][i] + "px"; });
+    return lay([puff(TALL, two, 0), puff(LEFT, two, 1), mac(two), puff(PUFF, one, 1), mac(one), mac(none)], { pen: phone ? 3.6 : thin, disc: phone ? [flat, -Math.min(170, (room - 14) * .92), 30] : [flat, -(base - H * .235), H * .092], fills: (r) => (r.lit ? [[NAVY, -30 * u, pen], [SUN, r.top - 9, -30 * u]] : r.white ? [[WHITE, r.top - 9, pen]] : []) });
+  }
+
+  // ── The other screens ──
+  function build() {
+    const by = Object.fromEntries(secs.map((s) => [s.id, s])), room = (id) => Math.max(120, base - by[id].words - (phone ? 16 : 30));
+    const pad = parseFloat(getComputedStyle(by.week.el).paddingLeft), wide = W - 2 * pad, thin = phone ? 4.5 : Math.max(6, pen * .62);
+    const right = phone ? { x: W / 2, w: W * .94 } : { x: W * .735, w: W * .47 };
+    const sky = (k) => { const u = Math.min(right.w / 760, (phone ? room("clouds") : base * .86) / 440); return lay([{ pts: place(k.draw(), right.x - 380 * u, u), white: k.white, back: k.white, under: k.white }], { disc: phone ? [W * .82, -Math.min(room("clouds") * .8, 210), 34] : [right.x + 262 * u, -352 * u, 88 * u + 10], fills: (r) => (r.white ? [[WHITE, r.top - 9, pen]] : []) }); };
+    const hw = phone ? Math.min(W * .97, room("talk") * 2.65) : Math.min(W * .62, (base * .52) * 2.65), hu = hw / 1050, hx = phone ? (W - hw) / 2 : W * .955 - hw, talkDisc = phone ? [W * .74, -Math.min(150, room("talk") * .62), 58] : [hx + 800 * hu, -270 * hu, 210 * hu];
+    const mu = phone ? Math.min((W * .44) / 560, room("pair") / 330) : Math.min((W * .262) / 560, (base * .56) / 330, Math.max((base - by.pair.words - 30) / 322, (W * .5 - 2 * pad) / 1212)), gap = phone ? W * .06 : 92 * mu, span = 1120 * mu + gap, px = phone ? (W - span) / 2 : W - pad - span, qx = px + 560 * mu + gap, sag = phone ? 58 : H * .115, ca = px + 400 * mu, cb = qx + 160 * mu;
+    const twins = [{ pts: place(MAC, px, mu), mac: true, z: 2 }, { pts: [...stroke(`M${ca} 0C${ca} ${sag * 1.33} ${cb} ${sag * 1.33} ${cb} 0`), [px + 560 * mu, 0], [qx, 0]] }, { pts: place(MAC, qx, mu), mac: true, z: 2 }];
+    const ku = Math.min((phone ? W * 1.04 : W * .56) / 760, (phone ? room("flight") : base * .9) / 480), kx = phone ? W * .5 - 390 * ku : W * .97 - 700 * ku, kite = (name) => lay([{ pts: place(KITE[name], kx, ku), under: false, white: true }], { disc: phone ? [W * .24, 0, 46] : [kx + 190 * ku, 0, 118 * ku + 12], fills: (r) => (r.white ? [["#fff6df", r.top - 9, pen]] : []) });
+    scenes = {
+      open: buildOpen(by.open),
+      week: week(pad, wide, room("week"), thin),
+      clouds: morphing("0", Object.fromEntries(KINDS.map((k, i) => [i, sky(k)]))),
+      talk: morphing("flat", { flat: lay([], { disc: talkDisc }), hello: lay([{ pts: place(HELLO, hx, hu) }], { disc: talkDisc }) }),
+      pair: lay(twins, { disc: [px + 560 * mu + gap / 2, -170 * mu, 118 * mu], split: true, fills: (r) => (r.mac ? [[NAVY, r.top - 9, pen]] : []) }),
+      flight: morphing("up", { up: kite("up"), down: kite("down") }),
+      start: lay([], { base: H - (phone ? 22 : 30), disc: [W * .5, H * .34, 90], fills: () => [] }),
+      night: lay([], { disc: phone ? [W * .78, -room("night") * .62, 34] : [W * .77, -(base - H * .32), H * .1] }),
+    };
+    scenes.pair.screens = [px, qx].map((x, i) => ({ x: x + SCREEN.x * mu, y: SCREEN.y * mu, w: SCREEN.w * mu, h: SCREEN.h * mu, sun: x + (i ? SCREEN.x : SCREEN.x + SCREEN.w) * mu, r: 104 * mu }));
+    if (memo.kind) { scenes.clouds.turn(memo.kind); } if (memo.fly) scenes.flight.turn(memo.fly); if (memo.talk === "hello") scenes.talk.turn("hello"); for (const id of ["clouds", "flight", "talk"]) if (scenes[id].p < 1) { scenes[id].p = .999; scenes[id].tick(1); }
+  }
+  const memo = { kind: "", fly: "", talk: "" };
+
+  const resized = () => document.documentElement.clientWidth !== W || $("tall").offsetHeight !== H;
+  function measure() {
+    const d = Math.min(2, devicePixelRatio || 1), was = phone + 2 * brief, back = W && resized() ? spot : null; W = document.documentElement.clientWidth; H = $("tall").offsetHeight; VH = cv.clientHeight; phone = matchMedia("(max-width: 859px) and (max-aspect-ratio: 5/4)").matches; brief = phone || Math.min(H / 900, W / 1440) < .5; base = Math.round(H * (phone ? .76 : .78)); pen = phone ? 7 : clamp(W / 115, 8, 15);
+    cv.width = Math.round(W * d); cv.height = Math.round(VH * d); g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = "round";
+    for (const s of secs) { s.top = s.el.offsetTop; s.h = s.el.offsetHeight; const t = s.el.querySelector(".text"); s.words = t.offsetTop + t.offsetHeight; }
+    build(); from = null; move = 1; rest ??= front();
+    if (back) { const [s, k] = back; rest.el.classList.remove("leaving"); leaving = false; rest = s; scrollTo({ top: s.top + k * Math.max(0, s.h - H), behavior: "instant" }); lastY = scrollY; }
+    follow(); if (phone + 2 * brief !== was) say(); wake();
+  }
+
+  // ── The string ── the horizon can be plucked. Beads are spread evenly across the window.
+  const M = 180, D = new Float32Array(M), V = new Float32Array(M); let hold = null, pulses = [], beat = { on: false, t: 0, k: 0 }, near = () => 0; // near: how much of a screen’s drawing is standing
+  function ring(dt) {
+    let most = 0; for (let s = Math.max(1, Math.round(dt * 420)); s--; ) { for (let i = 1; i < M - 1; i++) V[i] += (D[i - 1] + D[i + 1] - 2 * D[i]) * .82 - D[i] * .0022; for (let i = 1; i < M - 1; i++) { V[i] *= .9925; D[i] += V[i]; } }
+    if (hold) for (let i = Math.max(1, hold.i - 26); i < Math.min(M - 1, hold.i + 26); i++) { D[i] += (hold.d * (1 - Math.abs(i - hold.i) / 26) - D[i]) * .55; V[i] *= .3; }
+    for (let i = 0; i < M; i++) most = Math.max(most, Math.abs(D[i]), Math.abs(V[i]) * 4); if (most < .12 && !hold) { D.fill(0); V.fill(0); return false; } return true;
+  }
+  const hidden = (x) => scenes.open.spans.some(([a, b], i) => GPUS[i].a > .3 && x > a && x < b);
+  function lift(x) { // how far the horizon has moved at x: the string, a request on its way, a heartbeat
+    const f = clamp((x + 40) / (W + 80)) * (M - 1), j = Math.min(M - 2, f | 0); let y = D[j] + (D[j + 1] - D[j]) * (f - j);
+    for (const p of pulses) { if (hidden(x)) break; const u = (x - p.x) / (phone ? 17 : 26); if (u > -3 && u < 3) y -= Math.exp(-u * u) * (phone ? 26 : 40) * p.k * near("open"); }
+    if (beat.k) for (const n of [0, 1]) { const u = (x - (W + 90 - ((beat.t % 1.5) + n * 1.5) * (W * .5 + 130))) / (H * .034); if (beat.t > n * 1.5 && u > -4 && u < 4) y -= (Math.exp(-((u + 1.4) ** 2) * 2.4) * .22 + Math.exp(-(u * u) * 7) - Math.exp(-((u - .75) ** 2) * 7) * .24 + Math.exp(-((u - 2.3) ** 2) * 1.6) * .26) * H * .19 * beat.k * near("talk"); }
+    return y;
+  }
+
+  // ── The answer ── three heartbeats while the model loads, then it says hello.
+  function call() { if (still.matches) { memo.talk = "hello"; scenes.talk.turn("hello"); $("wire").textContent = "hello"; return; } memo.talk = "wait"; scenes.talk.turn("flat"); beat = { on: true, t: 0, k: 0 }; $("wire").textContent = ": keepalive waking private gpu worker"; wake(); }
+  function listen(dt) {
+    if (!beat.on && !beat.k) return false; beat.t += dt; beat.k = beat.on ? Math.min(1, beat.k + dt * 3) : Math.max(0, beat.k - dt * 2.4);
+    if (beat.on && beat.t > 1.9 && $("wire").textContent !== ": keepalive loading model weights") $("wire").textContent = ": keepalive loading model weights";
+    if (beat.on && beat.t > 5) { beat.on = false; memo.talk = "hello"; $("wire").textContent = "hello"; scenes.talk.turn("hello"); } return true;
+  }
+
+  // ── Scrolling ── is the browser’s own, snapping included. The only thing it’s told is that the screen being left is no
+  // place to land, so a short turn of the wheel goes on to the next one instead of springing back. The page is put back in
+  // its place in one case only: when the window changes size, or a phone is turned.
+  let rest = null, lastY = 0, leaving = false, spot = null; // rest: the last screen the page settled on; spot: the screen in front, and how far down it
+  const front = () => secs.findLast((s) => scrollY + H / 2 >= s.top) ?? secs[0]; // the screen in the middle of the window
+  const off = (s) => { const y = scrollY, end = s.top + Math.max(0, s.h - H); return (y < s.top ? y - s.top : y > end ? y - end : 0) / H; }; // how far it is from resting there, in windows
+  function follow() {
+    if (resized()) return measure();
+    const s = front(), go = scrollY - lastY; lastY = scrollY; spot = [s, clamp((scrollY - s.top) / Math.max(1, s.h - H))]; if (s !== rest && Math.abs(off(s)) < .02) { rest?.el.classList.remove("leaving"); rest = s; }
+    const d = off(rest); if (go || !d) leaving = Math.abs(d) > .08 && d * go > 0; rest.el.classList.toggle("leaving", leaving); wake();
+  }
+  addEventListener("scroll", follow, { passive: true });
+
+  // ── Drawing ── only when something moves. The picture doesn’t follow the wheel: the line lies flat while one screen gives
+  // way to the next, and draws the new one by itself as that one lands.
+  const X = new Float32Array(N), Y = new Float32Array(N), G = new Float32Array(121); // G: the height of the horizon across the window
+  let raf = 0, last = 0, seen = -1, begin = null, at = null, from = null, move = 1, up = null, rise = 0, sink = 0, disc = [0, 0, 0], width = 0;
+  const path = (i0, i1) => { const p = new Path2D(); p.moveTo(X[i0], Y[i0]); for (let i = i0 + 1; i < i1; i++) p.quadraticCurveTo(X[i], Y[i], (X[i] + X[i + 1]) / 2, (Y[i] + Y[i + 1]) / 2); p.lineTo(X[i1], Y[i1]); return p; };
+  function frame(now) {
+    raf = 0; const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)), calm = still.matches, s = front(), want = (leaving && s === rest) || Math.abs(off(s)) > .3 ? null : s; last = now; let live = false;
+    if (s !== at) { from = at && !calm ? { disc, width, G: G.slice() } : null; move = from ? 0 : 1; at = s; if (s.id === "talk" && !memo.talk) call(); if (s.id === "open" && begin) { begin(); begin = null; } }
+    if (move < 1) { move = Math.min(1, move + dt / .9); live = true; }
+    if (calm) { up = s; rise = 1; sink = 0; }
+    else if (up && up !== want) { if (rise < 1) rise -= dt / .26; else sink += dt / .26; if (rise <= 0 || sink >= 1) up = null; live = true; }
+    else if (sink) { sink = Math.max(0, sink - dt / .26); live = true; }
+    else if (up && rise < 1) { rise = Math.min(1, rise + dt / .75); live = true; }
+    if (!up && want) { up = want; rise = .001; sink = 0; live = true; }
+    const A = scenes[(up ?? s).id], B = scenes[s.id];
+    for (const sc of new Set([A, B])) live = sc.tick?.(dt) || live; if (s.id === "talk" || up?.id === "talk") live = listen(dt) || live; else beat.k = 0; live = ring(dt) || live;
+    pulses = pulses.filter((p) => { p.x += p.speed * dt; p.k = clamp((p.x + 50) / 60) * clamp((p.to - p.x) / 50 + 1); return p.x < p.to + 50; }); live ||= pulses.length > 0;
+
+    // The drawing rises out of the horizon left side first, and what’s inside it appears last. It leaves the same way, quicker.
+    const hop = !up ? () => 0 : sink ? (k) => 1 - ease(sink * 1.25 - k * .25) : (k) => back(rise * 1.25 - k * .25), inside = !up ? 0 : sink ? 1 - ease(sink / .4) : ease((rise - .72) / .28);
+    near = (id) => (up?.id === id ? clamp(hop(.5)) : 0); const S = inside > 0 ? A : null, k = inside * (A.veil ?? 1), go = ease(move);
+    for (let i = 0; i <= 120; i++) G[i] = from ? mix(from.G[i], B.base, ease(move * 1.3 - .3 * (i / 120))) : B.base;
+    const sea = Array.from(G, (y, i) => [(W * i) / 120, y + lift((W * i) / 120)]);
+    for (let i = 0; i < N; i++) { const x = A.x[i], q = clamp(x / W), j = Math.min(119, (q * 120) | 0); X[i] = x; Y[i] = mix(G[j], G[j + 1], q * 120 - j) + A.y[i] * hop(q) + lift(x); }
+    disc = [B.disc[0], B.disc[1] + B.base, B.disc[2]].map((v, i) => (from ? mix(from.disc[i], v, go) : v)); width = from ? mix(from.width, B.pen, go) : B.pen;
+    const [dx, dy, dr] = disc, sun = A.split ? 1 - inside : 1;
+    const whole = S && k > 0 ? null : path(0, N - 1), parts = whole ? [] : S.order.map((r) => ({ r, p: path(r.i0, r.i1) }));
+
+    g.clearRect(0, 0, W, VH);
+    for (const s of secs) {
+      const y0 = s.top - scrollY, y1 = y0 + s.h; if (y1 <= 0 || y0 >= VH) continue; g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
+      if (sun > 0) { g.globalAlpha = sun; g.fillStyle = s.disc; g.beginPath(); g.arc(dx, dy, Math.max(0, dr), 0, TAU); g.fill(); g.globalAlpha = 1; }
+      g.fillStyle = s.ground; g.beginPath(); g.moveTo(0, VH + 9); for (const [x, y] of sea) g.lineTo(x, y); g.lineTo(W, VH + 9); g.fill();
+      g.strokeStyle = s.line; g.lineWidth = width; if (whole) g.stroke(whole);
+      for (const { r, p } of parts) {
+        if (r.under && (r.a ?? 1) > 0) { g.globalAlpha = k * clamp((r.a ?? 1) * 3); g.fillStyle = s.sky; g.fill(p); }
+        for (const [color, hi, lo] of S.fills?.(r) ?? []) { if (lo <= hi) continue; g.save(); g.beginPath(); g.rect(-60, S.base + hi - 60 * (r.f === undefined ? 1 : 0), W + 120, lo - hi + 60 * (r.f === undefined ? 1 : 0)); g.clip(); g.globalAlpha = k; g.fillStyle = color; g.fill(p); g.restore(); }
+        g.globalAlpha = 1; g.stroke(p);
+        if (r.under && r.a > 0 && r.a < 1) { g.beginPath(); g.moveTo(X[r.i0], Y[r.i0]); for (const [x, y] of sea) if (x > X[r.i0] && x < X[r.i1]) g.lineTo(x, y); g.lineTo(X[r.i1], Y[r.i1]); g.stroke(); } // the horizon stays whole while something rises from it
+      }
+      if (S?.split && k > 0) for (const c of S.screens) { g.save(); g.globalAlpha = k; g.beginPath(); g.rect(c.x, S.base + c.y, c.w, c.h); g.clip(); g.fillStyle = SUN; g.beginPath(); g.arc(c.sun, S.base + c.y + c.h * .5, c.r, 0, TAU); g.fill(); g.restore(); }
+      g.restore();
+    }
+    scenes.open.labels(up?.id === "open" ? inside : 0);
+    if (live || seen !== scrollY) { seen = scrollY; raf ||= requestAnimationFrame(frame); }
+  }
+  function wake() { if (!raf && scenes.open) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+
+  // ── Controls ──
+  if (hops) document.querySelectorAll("[data-next]").forEach((el) => { el.textContent = el.dataset.next; });
+  $("from").textContent = `--fallback-providers ${cloudA.cli[0]} \\`; if (cloudA.cli[1]) $("type").textContent = `--instance-type ${cloudA.cli[1]} \\`; else $("type").parentElement.remove();
+  $("names").innerHTML = KINDS.map((k, i) => `<button type="button" class="pill" data-kind="${i}" aria-pressed="false">${k.of}</button>`).join("");
+  const kind = (i) => { memo.kind = String(i); document.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.kind === i)); const b = document.createElement("b"); b.textContent = `${KINDS[i].as}. `; $("kind").replaceChildren(b, KINDS[i].say); scenes.clouds?.turn(String(i)); }; kind(0);
+  document.querySelectorAll("[data-kind]").forEach((b) => { b.onclick = () => kind(+b.dataset.kind); });
+  const fly = (way) => { memo.fly = way; document.querySelectorAll("[data-fly]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.fly === way)); $("verdict").textContent = way === "up" ? "It solves as many tasks as the one you use, and starts faster. It goes live." : "It starts faster but solves fewer tasks. The one you use stays."; $("gate").textContent = way === "up" ? "Promotion gate PASSED (promoted): 50.00% -> 50.00% (delta +0.00%, ttftDelta -215ms)" : "Promotion gate FAILED (rejected): 50.00% -> 37.50% (delta -12.50%, ttftDelta -215ms)"; scenes.flight?.turn(way); }; fly("up");
+  document.querySelectorAll("[data-fly]").forEach((b) => { b.onclick = () => fly(b.dataset.fly); });
+  $("again").onclick = () => call();
+
+  // Left alone, the first screen tells its story once: three agents ask, work, and finish.
+  let tour = []; begin = () => { if (still.matches) { agents = there = 3; return arrange(); } const go = () => { tour = [[900, ask], [3900, ask], [5300, ask], [26000, done], [31500, done], [32600, done]].map(([ms, fn]) => setTimeout(fn, ms)); }; if (document.hidden) document.addEventListener("visibilitychange", go, { once: true }); else go(); };
+  const mine = () => { tour.forEach(clearTimeout); tour = []; $("status").setAttribute("aria-live", "polite"); };
+  $("more").onclick = () => { mine(); ask(); }; $("less").onclick = () => { mine(); done(); };
+
+  // The one link that moves down the page glides there. Smooth scrolling is on for that moment only: Firefox would glide after every change of the window’s size too.
+  $("setup").onclick = () => { if (still.matches) return; const css = document.documentElement.style; css.scrollBehavior = "smooth"; setTimeout(() => { css.scrollBehavior = ""; }, 1500); };
+
+  // Pull the line, or run the pointer across it.
+  let px = 0, py = 0, known = false;
+  addEventListener("pointermove", (e) => {
+    const x = e.clientX, y = e.clientY; if (known && !still.matches) { let near = 1e9; for (let i = 0; i < N; i += 3) near = Math.min(near, Math.hypot(X[i] - x, Y[i] - y)); const c = clamp(Math.round(((x + 40) / (W + 80)) * (M - 1)), 1, M - 2);
+      if (hold) { hold.d = clamp(hold.d + y - py, -150, 150); if (Math.abs(hold.d) >= 150 || Math.abs(x - hold.x) > 160) hold = null; wake(); }
+      else if (near < Math.max(14, Math.abs(y - py)) && Math.abs(y - py) + Math.abs(x - px) > 1) { if (e.buttons && e.pointerType === "mouse") hold = { i: c, d: D[c], x }; else { const v = clamp((y - py) * .5 || (x - px) * .08, -22, 22); for (let i = Math.max(1, c - 9); i < Math.min(M - 1, c + 9); i++) V[i] += v * Math.cos((((i - c) / 9) * Math.PI) / 2) * .5; } wake(); } }
+    px = x; py = y; known = true;
+  }, { passive: true });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { hold = null; });
+
+  let rt; addEventListener("resize", () => { if (resized()) measure(); clearTimeout(rt); rt = setTimeout(measure, 60); }); measure();
+  document.fonts?.ready.then(measure); say();
+
+}
+</script>
+</body>
+</html>
