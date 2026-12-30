@@ -25,3 +25,9 @@ If the file is missing or has a typing error, the page shows RunPod alone.
 Scrolling belongs to the visitor. The page snaps to its screens with CSS, and no script may move it.
 
 The drawings are laid out separately for a desktop, a phone, a phone held sideways, and a system set to reduce motion. Look at all four after a change.
+
+## License
+
+The code here is under the [Apache License 2.0](./LICENSE). It doesn't cover the name nearGPU, the logo or the icon, neither the files in `public/brand/` nor the logo on the page.
+
+The letters of the logo are drawn from the font SN Pro, which has [its own license](./public/brand/SN-Pro-licence.txt).
