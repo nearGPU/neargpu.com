@@ -297,7 +297,7 @@ opencode run -m neargpu/qwen-coder "Explain this repository."</code></pre></li>
     sc.tick = (dt) => { let live = false, news = false;
       for (const m of GPUS) { const { a, f } = m; if (m.state === "leaving") { m.f = Math.max(0, f - dt / .8); if (!m.f) m.a = Math.max(0, a - dt / .9); if (!m.a) { m.state = "off"; news = true; } } else if (m.state !== "off") { m.a = Math.min(1, a + dt / 1.05); if (m.a === 1) m.f = Math.min(1, f + dt / 1.5); if (m.f === 1 && m.state === "waking") { m.state = "on"; news = true; } } live ||= a !== m.a || f !== m.f; }
       if (news) say(); const now = GPUS.map((m) => m.a + " " + m.f).join(); if (now !== sc.now) { sc.shape(); sc.now = now; } return live; };
-    sc.fills = (run) => run.key === undefined ? [] : [[[NAVY, WHITE, FAR][run.key], run.top * run.f, pen]];
+    sc.fills = (run) => run.key === undefined || !run.f ? [] : [[[NAVY, WHITE, FAR][run.key], run.top * run.f, pen]]; // a machine that isn’t there has nothing to fill, even when the line is pulled where it would be
     sc.labels = (k) => { $("rows").style.opacity = k * clamp((GPUS[0].a - .9) * 10); document.querySelectorAll("[data-gpu]").forEach((el, i) => { const m = GPUS[i + 1], half = el.offsetWidth / 2 + 10, [x0, y] = sc.tags[i], x = Math.min(x0, W - half); el.style.opacity = k * clamp((m.a - .8) * 6); el.classList.toggle("full", m.f > .74); el.style.transform = `translate(${x}px, ${base + y}px) translate(-50%, -50%)`; }); };
     return sc;
   }
@@ -450,13 +450,14 @@ opencode run -m neargpu/qwen-coder "Explain this repository."</code></pre></li>
 
   // Pull the line, or run the pointer across it.
   let px = 0, py = 0, known = false;
+  const marking = (v) => { const css = document.documentElement.style; css.userSelect = css.webkitUserSelect = v; }; // whoever pulls the line doesn’t mean to mark the text behind it
   addEventListener("pointermove", (e) => {
     const x = e.clientX, y = e.clientY; if (known && !still.matches) { let near = 1e9; for (let i = 0; i < N; i += 3) near = Math.min(near, Math.hypot(X[i] - x, Y[i] - y)); const c = clamp(Math.round(((x + 40) / (W + 80)) * (M - 1)), 1, M - 2);
       if (hold) { hold.d = clamp(hold.d + y - py, -150, 150); if (Math.abs(hold.d) >= 150 || Math.abs(x - hold.x) > 160) hold = null; wake(); }
-      else if (near < Math.max(14, Math.abs(y - py)) && Math.abs(y - py) + Math.abs(x - px) > 1) { if (e.buttons && e.pointerType === "mouse") hold = { i: c, d: D[c], x }; else { const v = clamp((y - py) * .5 || (x - px) * .08, -22, 22); for (let i = Math.max(1, c - 9); i < Math.min(M - 1, c + 9); i++) V[i] += v * Math.cos((((i - c) / 9) * Math.PI) / 2) * .5; } wake(); } }
+      else if (near < Math.max(14, Math.abs(y - py)) && Math.abs(y - py) + Math.abs(x - px) > 1) { if (e.buttons && e.pointerType === "mouse") { hold = { i: c, d: D[c], x }; marking("none"); } else { const v = clamp((y - py) * .5 || (x - px) * .08, -22, 22); for (let i = Math.max(1, c - 9); i < Math.min(M - 1, c + 9); i++) V[i] += v * Math.cos((((i - c) / 9) * Math.PI) / 2) * .5; } wake(); } }
     px = x; py = y; known = true;
   }, { passive: true });
-  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { hold = null; });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { hold = null; marking(""); });
 
   let rt; addEventListener("resize", () => { if (resized()) measure(); clearTimeout(rt); rt = setTimeout(measure, 60); }); measure();
   document.fonts?.ready.then(measure); say();
