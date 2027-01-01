@@ -18,10 +18,11 @@
 <link rel="icon" href="brand/favicon.ico" sizes="32x32" />
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="brand/icon-180.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=SN+Pro:wght@400..800&family=Cascadia+Mono:wght@400..600&display=swap" rel="stylesheet" />
 <style>
+  /* Both fonts come from this site. From Google's servers they would tell Google the address of every visitor. */
+  @font-face { font-family: "SN Pro"; font-weight: 400 800; font-display: swap; src: url("fonts/sn-pro.woff2") format("woff2"); }
+  @font-face { font-family: "Cascadia Mono"; font-weight: 400 600; font-display: swap; src: url("fonts/cascadia-mono.woff2") format("woff2"); }
+
   :root { color-scheme: light; --pad: clamp(20px, 5.2vw, 100px); --navy: #0b2454; --sun: #ffc93c; --band: 22svh; --mono: "Cascadia Mono", ui-monospace, monospace; }
   * { box-sizing: border-box; }
   html { scroll-snap-type: y mandatory; -webkit-text-size-adjust: 100%; }

@@ -9,6 +9,7 @@ For now it is one page, with no dependencies and no build step. Open `public/ind
 | `public/index.html`         | The homepage: text, styles, drawings and script                |
 | `public/homepage.config.js` | Which clouds the homepage shows                                |
 | `public/brand/`             | The logo, the icons, and the pictures shown with a shared link |
+| `public/fonts/`             | The two fonts of the page, each with the basic Latin letters   |
 | `vercel.json`               | How Vercel serves the site                                     |
 
 Everything in `public/` is meant to go online, and nothing else is.
@@ -27,10 +28,10 @@ Scrolling belongs to the visitor. The page snaps to its screens with CSS, and no
 
 The drawings are laid out separately for a desktop, a phone, a phone held sideways, and a system set to reduce motion. Look at all four after a change.
 
-`vercel.json` only lets the page load files from this site and fonts from Google. Anything else has to be added there first.
+`vercel.json` only lets the page load files from this site. Anything else has to be added there first.
 
 ## License
 
 The code here is under the [Apache License 2.0](./LICENSE). It doesn't cover the name nearGPU, the logo or the icon, neither the files in `public/brand/` nor the logo on the page.
 
-The letters of the logo are drawn from the font SN Pro, which has [its own license](./public/brand/SN-Pro-licence.txt).
+The page is set in SN Pro and Cascadia Mono, and the letters of the logo are drawn from SN Pro. Both fonts have their own license: [SN Pro](./public/brand/SN-Pro-licence.txt), [Cascadia Mono](./public/fonts/Cascadia-Mono-licence.txt).
