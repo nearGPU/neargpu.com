@@ -169,6 +169,7 @@
           <div><dt>--provider my-mac \</dt><dd>Your own Mac is always asked first.</dd></div>
           <div><dt id="from">--fallback-providers runpod \</dt><dd data-next="Which clouds may form, in order of preference. Leave it out and the sky stays clear.">The cloud to rent from. Leave it out and the sky stays clear.</dd></div>
           <div><dt id="type">--instance-type "NVIDIA L40S" \</dt><dd>The GPU to rent, by the name that cloud gives it.</dd></div>
+          <div id="more-types" hidden><dt>--fallback-instance-types g6e.xlarge \</dt><dd>Further GPUs to try, at the same cloud or the next.</dd></div>
           <div><dt>--max-concurrent 2 \</dt><dd>How many requests one GPU takes before a cloud starts to form.</dd></div>
           <div><dt>--max-replicas 3 \</dt><dd>The most GPUs at once, counting your Mac.</dd></div>
           <div><dt>--idle-timeout 600</dt><dd>How long each one stays after its last request, in seconds.</dd></div>
@@ -442,8 +443,10 @@ opencode run -m neargpu/qwen-coder "Explain this repository."</code></pre></li>
   function wake() { if (!raf && scenes.open) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
   // ── Controls ──
+  const list = hops ? KINDS : [cloudA], types = list.map((k) => k.cli[1]).filter(Boolean);
   if (hops) document.querySelectorAll("[data-next]").forEach((el) => { el.textContent = el.dataset.next; });
-  $("from").textContent = `--fallback-providers ${cloudA.cli[0]} \\`; if (cloudA.cli[1]) $("type").textContent = `--instance-type ${cloudA.cli[1]} \\`; else $("type").parentElement.remove();
+  $("from").textContent = `--fallback-providers ${list.map((k) => k.cli[0]).join(",")} \\`; if (types[0]) $("type").textContent = `--instance-type ${types[0]} \\`; else $("type").parentElement.remove();
+  if (types.length > 1) { $("type").nextElementSibling.textContent = "The first GPU to try, by the name its cloud gives it."; $("more-types").hidden = false; $("more-types").firstElementChild.textContent = `--fallback-instance-types ${types.slice(1).join(",")} \\`; } else $("more-types").remove();
   $("names").innerHTML = KINDS.map((k, i) => `<button type="button" class="pill" data-kind="${i}" aria-pressed="false">${k.of}</button>`).join("");
   const kind = (i) => { memo.kind = String(i); document.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.kind === i)); const b = document.createElement("b"); b.textContent = `${KINDS[i].as}. `; $("kind").replaceChildren(b, KINDS[i].say); scenes.clouds?.turn(String(i)); }; kind(0);
   document.querySelectorAll("[data-kind]").forEach((b) => { b.onclick = () => kind(+b.dataset.kind); });
